@@ -1,0 +1,301 @@
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const hasGsap = typeof gsap !== 'undefined';
+
+/* ============ product data ============ */
+const IMG = {tube:"{{TUBE}}", p193:"{{POUCH193}}", p304:"{{POUCH304}}"};
+const FORMATS = {
+  tube:{name:"Tubo 166 g", full:"Nutella® Biscuits · Tubo 166 g", price:34.90, old:39.90, badge:"Ideal p/ presente"},
+  p193:{name:"Pouch 193 g", full:"Nutella® Biscuits · Pouch 193 g", price:44.90, old:52.90, badge:"Mais vendido"},
+  p304:{name:"Família 304 g", full:"Nutella® Biscuits · Família 304 g", price:59.90, old:69.90, badge:"Melhor preço por grama"}
+};
+let current = 'p193', qty = 1;
+const brl = v => v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+
+const $ = s => document.querySelector(s);
+const buyImg=$('#buyImg'), priceNow=$('#priceNow'), priceOld=$('#priceOld'),
+      priceNote=$('#priceNote'), stageBadge=$('#stageBadge'),
+      sbImg=$('#sbImg'), sbName=$('#sbName'), sbPrice=$('#sbPrice'),
+      qtyVal=$('#qtyVal');
+
+function refresh(animate){
+  const f = FORMATS[current];
+  const total = f.price*qty, oldT = f.old*qty, pix = total*0.95;
+  const installment = total/3;
+
+  if(animate && hasGsap && !reduced){
+    gsap.timeline()
+      .to(buyImg,{opacity:0,scale:.86,rotate:-4,y:14,duration:.22,ease:'power2.in',onComplete:()=>{buyImg.src=IMG[current];}})
+      .to(buyImg,{opacity:1,scale:1,rotate:0,y:0,duration:.5,ease:'back.out(1.6)'});
+    const obj={v:parseFloat(priceNow.dataset.v||f.price)};
+    gsap.to(obj,{v:total,duration:.5,ease:'power2.out',onUpdate:()=>{priceNow.textContent=brl(obj.v);}});
+  } else {
+    buyImg.src = IMG[current];
+    priceNow.textContent = brl(total);
+  }
+  priceNow.dataset.v = total;
+  priceOld.textContent = brl(oldT);
+  priceNote.innerHTML = 'ou <b>'+brl(pix)+' no Pix</b> · em até 3x de '+brl(installment)+' sem juros';
+  stageBadge.textContent = f.badge;
+  sbImg.src = IMG[current];
+  sbName.textContent = f.full;
+  sbPrice.textContent = brl(total)+' · Pix '+brl(pix);
+  qtyVal.textContent = qty;
+}
+
+document.querySelectorAll('.fcard').forEach(card=>{
+  card.addEventListener('click',()=>{
+    if(card.dataset.fmt===current) return;
+    document.querySelectorAll('.fcard').forEach(c=>{c.classList.remove('active');c.setAttribute('aria-checked','false');});
+    card.classList.add('active');card.setAttribute('aria-checked','true');
+    current = card.dataset.fmt;
+    refresh(true);
+  });
+});
+$('#qPlus').addEventListener('click',()=>{qty=Math.min(qty+1,10);refresh(false);});
+$('#qMinus').addEventListener('click',()=>{qty=Math.max(qty-1,1);refresh(false);});
+
+/* ============ checkout modal ============ */
+const modalBg=$('#modalBg');
+function openModal(){
+  const f=FORMATS[current], total=f.price*qty;
+  $('#mImg').src=IMG[current];
+  $('#mDesc').textContent=f.full+' × '+qty;
+  $('#mPrice').textContent=brl(total);
+  $('#mPix').textContent=brl(total*0.95)+' no Pix';
+  modalBg.classList.add('show');
+}
+$('#buyBtn').addEventListener('click',openModal);
+$('#sbBtn').addEventListener('click',openModal);
+$('#mClose').addEventListener('click',()=>modalBg.classList.remove('show'));
+$('#mGo').addEventListener('click',()=>{
+  $('#mGo').textContent='✓ Demonstração — checkout não conectado';
+  setTimeout(()=>{$('#mGo').textContent='Finalizar no checkout seguro 🔒';modalBg.classList.remove('show');},1600);
+});
+modalBg.addEventListener('click',e=>{if(e.target===modalBg)modalBg.classList.remove('show');});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')modalBg.classList.remove('show');});
+
+/* ============ FAQ ============ */
+document.querySelectorAll('.faq-item').forEach(item=>{
+  const q=item.querySelector('.faq-q'), a=item.querySelector('.faq-a');
+  q.addEventListener('click',()=>{
+    const open=item.classList.toggle('open');
+    q.setAttribute('aria-expanded',open);
+    a.style.maxHeight = open ? a.scrollHeight+'px' : '0';
+  });
+});
+
+/* ============ sticky buy bar ============ */
+const sticky=$('#stickyBuy'), formatsSec=$('#formatos');
+const onScroll=()=>{
+  const passed = window.scrollY > formatsSec.offsetTop + 200;
+  const nearEnd = window.scrollY + window.innerHeight > document.body.scrollHeight - 220;
+  sticky.classList.toggle('show', passed && !nearEnd);
+};
+window.addEventListener('scroll',onScroll,{passive:true});
+
+/* ============ GSAP animations ============ */
+if(hasGsap && !reduced){
+  gsap.registerPlugin(ScrollTrigger);
+
+  /* --- scroll progress bar --- */
+  gsap.to('#progress',{width:'100%',ease:'none',
+    scrollTrigger:{start:0,end:'max',scrub:.3}});
+
+  /* --- chocolate drip pours in as you reach it --- */
+  gsap.from('.drip path',{scaleY:0,transformOrigin:'50% 0%',ease:'none',
+    scrollTrigger:{trigger:'.drip',start:'top 96%',end:'top 55%',scrub:1}});
+
+  /* --- each section header drifts slightly against the scroll (parallax) --- */
+  gsap.utils.toArray('.section-head').forEach(el=>{
+    gsap.fromTo(el,{y:36},{y:-26,ease:'none',
+      scrollTrigger:{trigger:el,start:'top bottom',end:'bottom top',scrub:1.1}});
+  });
+
+  /* --- reviews slide in alternating from the sides --- */
+  gsap.utils.toArray('.review').forEach((el,i)=>{
+    el.classList.remove('reveal');
+    el.style.opacity='';el.style.transform='';
+    gsap.from(el,{x:i%2? 70:-70,opacity:0,duration:.9,ease:'power3.out',
+      scrollTrigger:{trigger:el,start:'top 90%',once:true}});
+  });
+
+  /* --- delivery steps enter as a sequence --- */
+  (function(){
+    const steps=gsap.utils.toArray('.step');
+    steps.forEach(s=>{s.classList.remove('reveal');s.style.opacity='';s.style.transform='';});
+    gsap.from(steps,{y:56,opacity:0,duration:.8,stagger:.16,ease:'back.out(1.4)',
+      scrollTrigger:{trigger:'.steps',start:'top 85%',once:true}});
+  })();
+
+  /* --- benefit cards cascade with a hint of rotation --- */
+  (function(){
+    const cards=gsap.utils.toArray('.benefit');
+    cards.forEach(c=>{c.classList.remove('reveal');c.style.opacity='';c.style.transform='';});
+    gsap.from(cards,{y:60,opacity:0,rotation:i=>i%2? 2:-2,duration:.85,stagger:.12,ease:'power3.out',
+      scrollTrigger:{trigger:'.benefits-grid',start:'top 85%',once:true}});
+  })();
+
+  /* --- macro photo: slow cinematic zoom-out while scrolling past --- */
+  gsap.fromTo('#macroImg',{scale:1.22,yPercent:6},{scale:1.02,yPercent:-4,ease:'none',
+    scrollTrigger:{trigger:'.macro',start:'top bottom',end:'bottom top',scrub:1.2}});
+
+  /* --- buy stage floats gently against the scroll --- */
+  gsap.fromTo('.buy-stage',{y:30},{y:-24,ease:'none',
+    scrollTrigger:{trigger:'.buy-wrap',start:'top bottom',end:'bottom top',scrub:1.2}});
+
+  /* --- giant hearts in the final CTA drift in parallax --- */
+  gsap.to('.final .h1',{y:70,rotation:-6,ease:'none',
+    scrollTrigger:{trigger:'.final',start:'top bottom',end:'bottom top',scrub:1}});
+  gsap.to('.final .h2',{y:-70,rotation:16,ease:'none',
+    scrollTrigger:{trigger:'.final',start:'top bottom',end:'bottom top',scrub:1}});
+
+  /* --- marquee skews with scroll velocity (tactile feel) --- */
+  (function(){
+    const setter=gsap.quickSetter('#mTrack','skewX','deg');
+    const proxy={skew:0};
+    ScrollTrigger.create({onUpdate:self=>{
+      const s=gsap.utils.clamp(-10,10,self.getVelocity()/-260);
+      if(Math.abs(s)>Math.abs(proxy.skew)){
+        proxy.skew=s;
+        gsap.to(proxy,{skew:0,duration:.7,ease:'power3',overwrite:true,
+          onUpdate:()=>setter(proxy.skew)});
+      }
+    }});
+  })();
+
+  gsap.timeline({defaults:{ease:'power3.out'}})
+    .from('.hero h1 .line>span',{yPercent:110,duration:.9,stagger:.12})
+    .from('.hero-copy .reveal',{y:26,opacity:0,duration:.7,stagger:.1,clearProps:'all'},'-=.5')
+    .from('.hero-product',{y:60,opacity:0,scale:.92,duration:1,ease:'back.out(1.4)'},'-=.9')
+    .from('.hero-biscuits',{y:40,opacity:0,duration:.8},'-=.6')
+    .from('.float-chip',{y:22,opacity:0,duration:.6,stagger:.12},'-=.5');
+
+  gsap.to('.hero-product',{y:-14,duration:2.8,yoyo:true,repeat:-1,ease:'sine.inOut'});
+  gsap.to('.hero-biscuits',{y:-8,rotation:2,duration:3.4,yoyo:true,repeat:-1,ease:'sine.inOut'});
+  gsap.to('.float-chip',{y:-6,duration:2.2,yoyo:true,repeat:-1,ease:'sine.inOut',stagger:.4});
+
+  const stage=document.querySelector('.hero-stage');
+  if(window.matchMedia('(pointer:fine)').matches){
+    document.querySelector('.hero').addEventListener('mousemove',e=>{
+      const r=stage.getBoundingClientRect();
+      const dx=(e.clientX-(r.left+r.width/2))/r.width;
+      const dy=(e.clientY-(r.top+r.height/2))/r.height;
+      gsap.to('.hero-product',{x:dx*18,rotationZ:dx*2,duration:.8,overwrite:'auto'});
+      gsap.to('.hero-biscuits',{x:dx*30,duration:.8,overwrite:'auto'});
+      gsap.to('.stage-glow',{x:dx*-16,y:dy*-10,duration:1,overwrite:'auto'});
+    });
+  }
+
+  gsap.to('#mTrack',{xPercent:-33.34,duration:18,ease:'none',repeat:-1});
+
+  ScrollTrigger.batch('.reveal',{
+    start:'top 88%',
+    onEnter:batch=>gsap.to(batch,{opacity:1,y:0,duration:.8,stagger:.09,ease:'power3.out',overwrite:true})
+  });
+  // safety: reveal anything above the fold or missed
+  ScrollTrigger.addEventListener('refreshInit',()=>{});
+  window.addEventListener('load',()=>{setTimeout(()=>{
+    document.querySelectorAll('.reveal').forEach(el=>{
+      if(el.getBoundingClientRect().top < window.innerHeight && getComputedStyle(el).opacity==='0'){
+        gsap.to(el,{opacity:1,y:0,duration:.6});
+      }
+    });
+  },600);});
+
+  document.querySelectorAll('.stat .num').forEach(el=>{
+    const target=parseFloat(el.dataset.count), dec=parseInt(el.dataset.dec||0), suf=el.dataset.suffix||'';
+    ScrollTrigger.create({trigger:el,start:'top 85%',once:true,onEnter:()=>{
+      const o={v:0};
+      gsap.to(o,{v:target,duration:1.6,ease:'power2.out',onUpdate:()=>{
+        el.textContent = dec ? o.v.toFixed(dec).replace('.',',')+suf
+          : Math.round(o.v).toLocaleString('pt-BR')+suf;
+      }});
+    }});
+  });
+
+  gsap.from('#buyImg',{scale:.9,opacity:0,y:40,duration:.9,ease:'back.out(1.5)',
+    scrollTrigger:{trigger:'.buy-stage',start:'top 80%',once:true}});
+} else {
+  document.querySelectorAll('.reveal').forEach(el=>{el.style.opacity=1;el.style.transform='none';});
+  document.querySelectorAll('.stat .num').forEach(el=>{
+    const dec=parseInt(el.dataset.dec||0), suf=el.dataset.suffix||'';
+    const v=parseFloat(el.dataset.count);
+    el.textContent = dec ? v.toFixed(dec).replace('.',',')+suf : Math.round(v).toLocaleString('pt-BR')+suf;
+  });
+}
+
+/* ============ Three.js crumb particles (hero) ============ */
+(function(){
+  if(reduced || typeof THREE==='undefined') return;
+  if(window.innerWidth<560) return;
+  const canvas=document.getElementById('crumbs');
+  const hero=document.querySelector('.hero');
+  let W=hero.clientWidth, H=hero.clientHeight;
+  const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:false});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+  renderer.setSize(W,H);
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(55,W/H,1,120);
+  camera.position.z=42;
+
+  const N=140;
+  const pos=new Float32Array(N*3), spd=new Float32Array(N), sz=new Float32Array(N);
+  const colA=new THREE.Color('#D9A45B'), colB=new THREE.Color('#8a5a2e'), colC=new THREE.Color('#e8c48a');
+  const cols=new Float32Array(N*3);
+  for(let i=0;i<N;i++){
+    pos[i*3]=(Math.random()-0.5)*90;
+    pos[i*3+1]=(Math.random()-0.5)*55;
+    pos[i*3+2]=(Math.random()-0.5)*30;
+    spd[i]=0.008+Math.random()*0.02;
+    sz[i]=Math.random();
+    const c=[colA,colB,colC][Math.floor(Math.random()*3)];
+    cols[i*3]=c.r;cols[i*3+1]=c.g;cols[i*3+2]=c.b;
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  geo.setAttribute('color',new THREE.BufferAttribute(cols,3));
+  const mat=new THREE.PointsMaterial({size:1.5,vertexColors:true,transparent:true,opacity:.55,sizeAttenuation:true});
+  scene.add(new THREE.Points(geo,mat));
+
+  let mx=0,my=0;
+  document.addEventListener('mousemove',e=>{mx=(e.clientX/W-.5);my=(e.clientY/H-.5);},{passive:true});
+
+  let running=true;
+  const io=new IntersectionObserver(en=>{running=en[0].isIntersecting;},{threshold:0});
+  io.observe(hero);
+
+  function tick(t){
+    requestAnimationFrame(tick);
+    if(!running) return;
+    const p=geo.attributes.position.array;
+    for(let i=0;i<N;i++){
+      p[i*3+1]-=spd[i];
+      p[i*3]+=Math.sin(t*0.0004+sz[i]*9)*0.012;
+      if(p[i*3+1]<-30) p[i*3+1]=30;
+    }
+    geo.attributes.position.needsUpdate=true;
+    camera.position.x+=(mx*4-camera.position.x)*0.04;
+    camera.position.y+=(-my*3-camera.position.y)*0.04;
+    camera.lookAt(0,0,0);
+    renderer.render(scene,camera);
+  }
+  requestAnimationFrame(tick);
+
+  window.addEventListener('resize',()=>{
+    W=hero.clientWidth;H=hero.clientHeight;
+    renderer.setSize(W,H);camera.aspect=W/H;camera.updateProjectionMatrix();
+  },{passive:true});
+})();
+
+refresh(false);
+})();
+</script>
+</body>
+</html>
